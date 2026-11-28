@@ -302,6 +302,25 @@ ul { list-style: none; }
   color: var(--h-sub);
 }
 
+/* ---- インスタのストーリー用（画像書き出し時だけ一時的に適用） ----
+   9:16。上下にアカウント名・返信欄が重なるのでセーフゾーンを空け、
+   余った高さはカードの間に均等に配る。 */
+.sheet.is-story {
+  aspect-ratio: 9 / 16;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.sheet.is-story .h-frame {
+  min-height: 100%;
+  padding: 15cqw 4.5cqw 19cqw;
+}
+
+.sheet.is-story .h-cards {
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+}
+
 /* ---- フッター（営業時間） ---- */
 .h-foot {
   flex: 0 0 auto;

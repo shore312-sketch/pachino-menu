@@ -57,26 +57,50 @@ export default function MenuDisplay() {
   const frameRef = useRef<HTMLDivElement>(null);
   const [imaging, setImaging] = useState(false);
 
-  // 御品書きをPNG画像にする。スマホでは共有メニュー（LINE等）、PCではダウンロード
+  // 内容量（定食の数・料理の行数）に応じて全体を自動縮小し、
+  // 何品でも必ず1枚に収める（営業時間まで見切れない）
+  function fit() {
+    const sheet = sheetRef.current;
+    const frame = frameRef.current;
+    if (!sheet || !frame) return;
+    frame.style.transform = "translate(-50%, -50%) scale(1)";
+    const sh = sheet.clientHeight;
+    const fh = frame.offsetHeight;
+    const scale = fh > sh ? sh / fh : 1;
+    frame.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  }
+
+  // インスタのストーリー用（1080×1920px・9:16）のPNGを作る。
+  // 画面のA4表示を一時的にストーリー比率へ切り替えて書き出し、すぐ元に戻す。
+  // スマホでは共有メニュー（インスタ・LINE等）、PCではダウンロード。
   async function saveImage() {
     const sheet = sheetRef.current;
     if (!sheet || imaging) return;
     setImaging(true);
+    sheet.classList.add("is-story");
     try {
+      fit();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
       const { toBlob } = await import("html-to-image");
       const opts = {
-        pixelRatio: 1240 / sheet.clientWidth, // A4・約150dpi（幅1240px）
+        // 出力をぴったり1080×1920pxにする（SVGで描くので拡大してもぼやけない）
+        canvasWidth: 1080,
+        canvasHeight: 1920,
+        pixelRatio: 1,
         backgroundColor: "#fdfdfa",
         cacheBust: true,
-        style: { borderRadius: "0", boxShadow: "none" },
       };
       // iPhoneのSafariは1回目にフォントが反映されないことがあるため2回描画する
       await toBlob(sheet, opts);
       const blob = await toBlob(sheet, opts);
       if (!blob) throw new Error("no image");
 
+      sheet.classList.remove("is-story");
+      fit();
+
       const d = new Date();
-      const name = `pachino-lunch-${d.getMonth() + 1}-${d.getDate()}.png`;
+      const name = `pachino-story-${d.getMonth() + 1}-${d.getDate()}.png`;
       const file = new File([blob], name, { type: "image/png" });
 
       if (navigator.canShare?.({ files: [file] })) {
@@ -97,24 +121,13 @@ export default function MenuDisplay() {
     } catch {
       alert("画像の作成に失敗しました。もう一度お試しください。");
     } finally {
+      sheet.classList.remove("is-story");
+      fit();
       setImaging(false);
     }
   }
 
-  // 内容量（定食の数・料理の行数）に応じて全体を自動縮小し、
-  // 何品でも必ず1枚に収める（営業時間まで見切れない）
   useEffect(() => {
-    const fit = () => {
-      const sheet = sheetRef.current;
-      const frame = frameRef.current;
-      if (!sheet || !frame) return;
-      frame.style.transform = "translate(-50%, -50%) scale(1)";
-      const sh = sheet.clientHeight;
-      const fh = frame.offsetHeight;
-      const scale = fh > sh ? sh / fh : 1;
-      frame.style.transform = `translate(-50%, -50%) scale(${scale})`;
-    };
-
     fit();
     // フォント読込・画像等の反映後にもう一度合わせる
     const t = setTimeout(fit, 300);
@@ -161,9 +174,9 @@ export default function MenuDisplay() {
           className="tool-btn tool-btn-main"
           onClick={saveImage}
           disabled={imaging}
-          aria-label="この御品書きを画像で保存・共有"
+          aria-label="インスタのストーリー用画像を保存・共有"
         >
-          {imaging ? "作成中…" : "画像で保存"}
+          {imaging ? "作成中…" : "ストーリー画像"}
         </button>
         <button
           className="tool-btn"
