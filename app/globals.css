@@ -333,27 +333,43 @@ ul { list-style: none; }
   line-height: 1.2;
 }
 
-.print-btn {
+.tool-bar {
   position: fixed;
   top: 12px;
   right: 12px;
   z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+
+.tool-btn {
   font-family: var(--font-mincho);
   font-size: 0.85rem;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.12em;
   color: var(--h-sub);
-  background: rgba(253, 253, 250, 0.85);
+  background: rgba(253, 253, 250, 0.9);
   border: 1px solid #c5bfb2;
   border-radius: 6px;
-  padding: 0.45em 1em;
+  padding: 0.5em 1em;
   cursor: pointer;
-  opacity: 0.35;
+  opacity: 0.55;
   transition: opacity 0.2s;
 }
 
-.print-btn:hover,
-.print-btn:focus-visible {
+.tool-btn-main {
+  color: #fff;
+  background: #24466e;
+  border-color: #24466e;
+}
+
+.tool-btn:hover,
+.tool-btn:focus-visible {
   opacity: 1;
+}
+
+.tool-btn:disabled {
+  opacity: 1;
+  cursor: progress;
 }
 
 /* ---- A4印刷 ---- */
@@ -363,7 +379,7 @@ ul { list-style: none; }
 }
 
 @media print {
-  .print-btn {
+  .tool-bar {
     display: none;
   }
 

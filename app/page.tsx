@@ -55,6 +55,51 @@ export default function MenuDisplay() {
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const [imaging, setImaging] = useState(false);
+
+  // 御品書きをPNG画像にする。スマホでは共有メニュー（LINE等）、PCではダウンロード
+  async function saveImage() {
+    const sheet = sheetRef.current;
+    if (!sheet || imaging) return;
+    setImaging(true);
+    try {
+      const { toBlob } = await import("html-to-image");
+      const opts = {
+        pixelRatio: 1240 / sheet.clientWidth, // A4・約150dpi（幅1240px）
+        backgroundColor: "#fdfdfa",
+        cacheBust: true,
+        style: { borderRadius: "0", boxShadow: "none" },
+      };
+      // iPhoneのSafariは1回目にフォントが反映されないことがあるため2回描画する
+      await toBlob(sheet, opts);
+      const blob = await toBlob(sheet, opts);
+      if (!blob) throw new Error("no image");
+
+      const d = new Date();
+      const name = `pachino-lunch-${d.getMonth() + 1}-${d.getDate()}.png`;
+      const file = new File([blob], name, { type: "image/png" });
+
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "本日の昼御膳" });
+          return;
+        } catch (e) {
+          if ((e as Error).name === "AbortError") return; // 共有をキャンセルした
+          // 共有できなかった場合は下のダウンロードに切り替える
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      alert("画像の作成に失敗しました。もう一度お試しください。");
+    } finally {
+      setImaging(false);
+    }
+  }
 
   // 内容量（定食の数・料理の行数）に応じて全体を自動縮小し、
   // 何品でも必ず1枚に収める（営業時間まで見切れない）
@@ -111,13 +156,23 @@ export default function MenuDisplay() {
 
   return (
     <div className="paper-wrap">
-      <button
-        className="print-btn"
-        onClick={() => window.print()}
-        aria-label="この御品書きをA4で印刷"
-      >
-        印刷
-      </button>
+      <div className="tool-bar">
+        <button
+          className="tool-btn tool-btn-main"
+          onClick={saveImage}
+          disabled={imaging}
+          aria-label="この御品書きを画像で保存・共有"
+        >
+          {imaging ? "作成中…" : "画像で保存"}
+        </button>
+        <button
+          className="tool-btn"
+          onClick={() => window.print()}
+          aria-label="この御品書きをA4で印刷"
+        >
+          印刷
+        </button>
+      </div>
 
       <div className="sheet" ref={sheetRef}>
         <div className="h-frame" ref={frameRef}>
