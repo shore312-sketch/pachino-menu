@@ -72,10 +72,38 @@ export default function MenuDisplay() {
 
   // インスタのストーリー用（1080×1920px・9:16）のPNGを作る。
   // 画面のA4表示を一時的にストーリー比率へ切り替えて書き出し、すぐ元に戻す。
-  // スマホでは共有メニュー（インスタ・LINE等）、PCではダウンロード。
+  // PC（Chrome/Edge）: 保存先を選ぶ「名前を付けて保存」画面
+  // スマホ: 共有メニュー（インスタ・LINE・写真に保存など）
+  // それ以外: 通常のダウンロード
   async function saveImage() {
     const sheet = sheetRef.current;
     if (!sheet || imaging) return;
+
+    const d = new Date();
+    const name = `pachino-story-${d.getMonth() + 1}-${d.getDate()}.png`;
+
+    // 保存先の選択画面はクリック直後に開く必要がある（画像作成後だとブラウザに拒否される）
+    type SavePicker = (opts: {
+      suggestedName: string;
+      types: { description: string; accept: Record<string, string[]> }[];
+    }) => Promise<{
+      createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }>;
+    }>;
+    const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
+    const isMobile = window.matchMedia("(pointer: coarse)").matches;
+    let fileHandle: Awaited<ReturnType<SavePicker>> | null = null;
+    if (picker && !isMobile) {
+      try {
+        fileHandle = await picker({
+          suggestedName: name,
+          types: [{ description: "PNG画像", accept: { "image/png": [".png"] } }],
+        });
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return; // 保存をキャンセルした
+        fileHandle = null; // 開けなかった場合は通常のダウンロードにする
+      }
+    }
+
     setImaging(true);
     sheet.classList.add("is-story");
     try {
@@ -99,11 +127,17 @@ export default function MenuDisplay() {
       sheet.classList.remove("is-story");
       fit();
 
-      const d = new Date();
-      const name = `pachino-story-${d.getMonth() + 1}-${d.getDate()}.png`;
-      const file = new File([blob], name, { type: "image/png" });
+      // PC：選んだ場所へ保存
+      if (fileHandle) {
+        const writable = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return;
+      }
 
-      if (navigator.canShare?.({ files: [file] })) {
+      // スマホ：共有メニュー
+      const file = new File([blob], name, { type: "image/png" });
+      if (isMobile && navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: "本日の昼御膳" });
           return;
@@ -112,6 +146,8 @@ export default function MenuDisplay() {
           // 共有できなかった場合は下のダウンロードに切り替える
         }
       }
+
+      // それ以外：通常のダウンロード
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
