@@ -59,15 +59,43 @@ export default function MenuDisplay() {
 
   // 内容量（定食の数・料理の行数）に応じて全体を自動縮小し、
   // 何品でも必ず1枚に収める（営業時間まで見切れない）
+  // ストーリー画像の書き出し中は、上下のセーフゾーンを除いた範囲いっぱいに拡大する
   function fit() {
     const sheet = sheetRef.current;
     const frame = frameRef.current;
     if (!sheet || !frame) return;
-    frame.style.transform = "translate(-50%, -50%) scale(1)";
+    const sw = sheet.clientWidth;
     const sh = sheet.clientHeight;
-    const fh = frame.offsetHeight;
-    const scale = fh > sh ? sh / fh : 1;
-    frame.style.transform = `translate(-50%, -50%) scale(${scale})`;
+
+    if (!sheet.classList.contains("is-story")) {
+      frame.style.width = "";
+      frame.style.top = "";
+      frame.style.transform = "translate(-50%, -50%) scale(1)";
+      const fh = frame.offsetHeight;
+      const scale = fh > sh ? sh / fh : 1;
+      frame.style.transform = `translate(-50%, -50%) scale(${scale})`;
+      return;
+    }
+
+    // ストーリー：上（アカウント名）と下（返信欄）を避けた範囲に、幅いっぱいで収まる倍率を探す。
+    // 枠の幅を「シート幅÷倍率」にしてから倍率をかけるので、拡大しても横ははみ出さない。
+    const safeTop = sh * 0.1;
+    const safeBottom = sh * 0.12;
+    const availH = sh - safeTop - safeBottom;
+    let s = 1;
+    for (let i = 0; i < 8; i++) {
+      frame.style.width = `${sw / s}px`;
+      frame.style.transform = "translate(-50%, -50%) scale(1)";
+      const next = Math.min(1.6, availH / frame.offsetHeight);
+      if (Math.abs(next - s) < 0.002) {
+        s = next;
+        break;
+      }
+      s = next;
+    }
+    frame.style.width = `${sw / s}px`;
+    frame.style.top = `${safeTop + availH / 2}px`;
+    frame.style.transform = `translate(-50%, -50%) scale(${s})`;
   }
 
   // インスタのストーリー用（1080×1920px・9:16）のPNGを作る。
